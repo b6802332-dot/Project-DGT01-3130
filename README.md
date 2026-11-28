@@ -82,3 +82,25 @@ curl http://<IP node>/api/courses
 | Playbook Ansible | `site.yml` ปิด traefik และติดตั้ง Ingress NGINX | ไม่ปิด traefik | สอดคล้องกับ Gateway ที่ใช้จริง |
 | Health check | `/healthz` อย่างเดียว | แยก `/healthz` (liveness) กับ `/readyz` (readiness) | readiness ตรวจ DB ส่วน liveness ไม่ตรวจ เพื่อไม่ให้ Pod รีสตาร์ททั้งหมดเมื่อ DB ล่ม |
 | ฐานข้อมูล | StatefulSet + volumeClaimTemplates | Deployment + PersistentVolumeClaim แยก (`k8s/db/postgres.yaml`) | ใช้ replica เดียว ข้อมูลอยู่บน PVC จึงไม่หายเมื่อ Pod ถูกลบ (พิสูจน์แล้วจากการลบ Pod postgres) |
+
+## Cleanup (ล้างเฉพาะของกลุ่ม)
+
+### Docker Compose (เครื่องตัวเอง)
+```bash
+docker compose down -v
+docker image rm project-dgt01-3130-backend project-dgt01-3130-frontend
+```
+`-v` ลบข้อมูลในฐานข้อมูลด้วย รอบหน้าจะโหลด seed ใหม่
+
+### Kubernetes
+```bash
+kubectl delete namespace sis
+kubectl get ns
+```
+ลบทุกอย่างของกลุ่มใน namespace `sis` (Deployment, Service, Ingress, HPA, ConfigMap, Secret, PVC) โดยไม่กระทบ namespace อื่น และ `kubectl get ns` ต้องไม่เห็น `sis`
+
+### ถอน k3s ออกจาก VM (ถ้าต้องการคืนเครื่อง)
+```bash
+/usr/local/bin/k3s-uninstall.sh          # บน master
+/usr/local/bin/k3s-agent-uninstall.sh    # บน worker แต่ละเครื่อง
+```
