@@ -5,10 +5,10 @@
 ## 1. ข้อมูลไม่หายเมื่อ Pod ฐานข้อมูลถูกลบ (Persistence)
 ```bash
 kubectl get deploy,pvc -n sis
-curl "[http://192.168.56.201/api/register?student_id=6401003](http://192.168.56.201/api/register?student_id=6401003)"     # ก่อน
+curl "http://192.168.56.201/api/register?student_id=6401003"     # ก่อน
 kubectl delete pod -l app=postgres -n sis
 kubectl get pods -n sis -w                                     # รอ Running
-curl "[http://192.168.56.201/api/register?student_id=6401003](http://192.168.56.201/api/register?student_id=6401003)"     # หลัง ต้องข้อมูลเดิม
+curl "http://192.168.56.201/api/register?student_id=6401003"     # หลัง ต้องข้อมูลเดิม
 ```
 - **สถานะ Deployment และ PVC**:
 ```text
@@ -42,13 +42,13 @@ backend-7cb5c5c4b5-7psd6   0/1     Running   0          23m
 ```bash
 kubectl apply -f k8s/app/
 kubectl exec -n sis deploy/backend -- env | grep -E "DB_|SEMESTER"
-curl -s [http://192.168.56.201/api/courses](http://192.168.56.201/api/courses)
+curl -s http://192.168.56.201/api/courses
 ```
 - **ผล**: สร้าง ConfigMap `backend-config` ครบ 5 ค่า (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `SEMESTER`) โดย `DB_PASSWORD` ยังดึงจาก `db-secret` เดิม `backend` rollout สำเร็จและ `/api/courses` ตอบ JSON ปกติ
 
 ## 4. Load Balance
 ```bash
-for i in $(seq 20); do curl -s -o /dev/null [http://192.168.56.201/api/courses](http://192.168.56.201/api/courses); done
+for i in $(seq 20); do curl -s -o /dev/null http://192.168.56.201/api/courses; done
 kubectl logs -l app=backend -n sis --prefix --tail=-1 --since=2m | grep courses | cut -d' ' -f1 | sort | uniq -c
 ```
 - **ผลลัพธ์จริง**:
@@ -113,3 +113,34 @@ deployment "backend" successfully rolled out
   - ทดสอบครบทุกหน้าบนพอร์ต `8080` ด้วยรหัส `6401001`–`6401003` ได้ GPAX `3.75` / `2.75` / `2.00` ถูกต้อง
   - ลงทะเบียน `CS201` ด้วย `6401003` ได้ `201 Created` และวิชาเต็ม (`PH101`, `MA101`) ได้ `409 Conflict`
   - ผลตรวจ `check-gateway.mjs` ผ่าน `10/10`
+
+## 9. ทดสอบบน Docker Compose (Expected เทียบ Actual)
+
+- **ชุดข้อมูลทดสอบ**: `db/seed.sql` (ข้อมูลสมมติ) รหัสนักเรียน `6401001`–`6401003`
+- **วิธีเริ่มต้น**: `docker compose down -v && docker compose up --build -d` (ฐานข้อมูลว่างแล้วโหลด seed ใหม่ทุกครั้ง)
+- **ผู้ทดสอบ**: คนที่ 1 (MacBook, 28 พ.ย. 2026) เรียก health ในคอนเทนเนอร์ด้วย `http://127.0.0.1:3000` เพราะ `localhost` ใน Alpine ต่อ backend ไม่ได้
+
+| # | ทดสอบ | Expected | Actual | ผล |
+|---|---|---|---|---|
+| 1 | build และรันจากเครื่องสะอาด | 3 service ขึ้นครบ, postgres healthy | backend, frontend Up และ postgres-svc healthy | ผ่าน |
+| 2 | GET /api/gpa (6401001) | 3.75 จาก 6 หน่วยกิต | `{"gpa":3.75,"total_credit":6}` | ผ่าน |
+| 3 | GET /api/courses | MA101 และ PH101 เต็ม (seats 2, enrolled 2) | ตรงตามที่คาด | ผ่าน |
+| 4 | GET /api/schedule (6401001) | วันสอบเป็นข้อความ YYYY-MM-DD ไม่เลื่อนวัน | 2026-12-16, 2026-12-17, 2026-12-18 | ผ่าน |
+| 5 | /healthz และ /readyz ปกติ | ok / ready | `ok` / `ready` | ผ่าน |
+| 6 | หยุด DB แล้วเรียก health | healthz ok, readyz 503, backend ไม่ล้ม | `ok`, `503`, backend ยัง Up | ผ่าน |
+| 7 | เปิด DB กลับมา | readyz ready และ API ตอบข้อมูลได้ | `ready` และ /api/courses ได้ข้อมูล | ผ่าน |
+| 8 | ลงทะเบียน CS201 (6401003) | สำเร็จและขึ้นในรายการที่ลงแล้ว | หน้าเว็บแสดง "ลงทะเบียน CS201 สำเร็จ" | ผ่าน |
+| 9 | ลงทะเบียนซ้ำ | 409 ลงทะเบียนวิชานี้แล้ว | `[409]` | ผ่าน |
+| 10 | ลงทะเบียนวิชาเต็ม (PH101) | 409 ที่นั่งเต็ม | `[409]` | ผ่าน |
+| 11 | ลงทะเบียนวิชาที่ไม่มี (XX999) | 404 | `[404]` | ผ่าน |
+| 12 | รีเฟรชหน้า /schedule | 200 | `200` | ผ่าน |
+| 13 | Image บน Docker Hub (backend, frontend v2) | มี amd64 และ arm64 | มีทั้งสองสถาปัตยกรรม | ผ่าน |
+
+## 10. ข้อจำกัดของระบบ
+
+- ไม่มีระบบล็อกอิน ผู้ใช้ใส่รหัสนักเรียนเอง จึงดูข้อมูลของคนอื่นได้
+- ฐานข้อมูลเป็น Deployment replica เดียวและใช้ PVC แบบ `local-path` ผูกกับ node เดียว จึงเป็นจุดล้มเหลวจุดเดียว ข้อมูลไม่หายเมื่อลบ Pod แต่ถ้า node นั้นเสียจะกู้ไม่ได้ถ้าไม่มี backup
+- HPA ขยายเฉพาะ backend ส่วน frontend และฐานข้อมูลไม่ขยายอัตโนมัติ
+- รหัสผ่านใน `docker-compose.yml` เป็นค่าสำหรับทดสอบในเครื่องเท่านั้น (บน K8s ใช้ Secret)
+- ผลทดสอบ K8s ทำบน cluster ในเครือข่าย host-only (`192.168.56.201`) การทำซ้ำต้องแก้ IP และตัวเลขโหลด (k6, CPU%) ขึ้นกับสเปกเครื่อง
+- ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
