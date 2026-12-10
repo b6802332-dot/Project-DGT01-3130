@@ -108,11 +108,27 @@ deployment "backend" successfully rolled out
 
 ## 8. ทดสอบทำตาม README บนเครื่องสมาชิก (คนที่ 3)
 - **ผู้ทดสอบ**: คนที่ 3 (ทดสอบกับ `main` ล่าสุดรวม PR #14 และ `README.md` ฉบับอัปเดต)
+- **สภาพแวดล้อม**: เครื่องทดสอบของคนที่ 3 **ไม่ใช่ Docker Compose และไม่ใช่ cluster** ใช้ nginx ตั้งค่าเดียวกับ `app/frontend/nginx.conf` (ต่างแค่พอร์ต `8080`) เสิร์ฟ `dist/` และส่ง `/api` ไป Backend (Node) ที่ต่อ PostgreSQL 16 ซึ่งโหลด `db/schema.sql` และ `db/seed.sql`
 - **ผลลัพธ์**:
   - `docker compose config` และ `ansible-playbook --syntax-check` ผ่าน
   - ทดสอบครบทุกหน้าบนพอร์ต `8080` ด้วยรหัส `6401001`–`6401003` ได้ GPAX `3.75` / `2.75` / `2.00` ถูกต้อง
   - ลงทะเบียน `CS201` ด้วย `6401003` ได้ `201 Created` และวิชาเต็ม (`PH101`, `MA101`) ได้ `409 Conflict`
-  - ผลตรวจ `check-gateway.mjs` ผ่าน `10/10`
+  - ผลตรวจ `check-gateway.mjs` บนสภาพแวดล้อมนี้ (`http://localhost:8080`) ผ่าน `10/10` และรันซ้ำวันที่ 29 พ.ย. 2026 กับ `main` (`1f56bfe`) ผ่าน `10/10`
+
+### 8.1 ตรวจผ่าน Gateway ด้วย `check-gateway.mjs`
+
+สคริปต์ตรวจ 10 ข้อ: หน้าเว็บ, SPA fallback, ไฟล์ JS, `/api` ไป Backend, error 400, GPAX ของ `6401001`, GPA ทุกรหัสตรงเกณฑ์กลาง, รูปแบบวันและวันสอบ, รายวิชา, ลงทะเบียนวิชาเต็มได้ 409 (ส่งคำขอเฉพาะเมื่อวิชาเต็มแล้ว ข้อมูลไม่เปลี่ยน) บรรทัดแรกของผลแสดงเวลาและชื่อเครื่องที่รัน
+
+```bash
+node check-gateway.mjs http://192.168.56.201
+```
+
+| รันกับ | เส้นทาง | รันจาก | วันเวลา | ผล |
+|---|---|---|---|---|
+| เครื่องทดสอบคนที่ 3 (ไม่ใช่ compose, ไม่ใช่ cluster) | nginx `:8080` → backend → PostgreSQL | คนที่ 3 | 2026-11-29 21:35 | ผ่าน `10/10` |
+| **Cluster จริง** | Traefik Ingress `192.168.56.201` → frontend / backend → postgres | _(เครื่องคนที่ 2 หรือ k8s-master)_ | _(รอรัน)_ | _(รอรัน)_ |
+
+ภาพหน้าจอผลบน cluster: `docs/screenshots/check-gateway-cluster.png`
 
 ## 9. ทดสอบบน Docker Compose (Expected เทียบ Actual)
 
