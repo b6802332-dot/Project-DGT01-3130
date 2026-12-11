@@ -90,6 +90,16 @@ kubectl get pods,svc,ingress,hpa -n sis
 curl http://<IP node>/api/courses
 ```
 
+ตรวจอัตโนมัติ 10 ข้อด้วยสคริปต์ (ใช้ได้ทั้ง cluster และ Docker Compose):
+
+```bash
+node check-gateway.mjs                          # ค่าเริ่มต้น http://192.168.56.201 (cluster ของกลุ่ม)
+node check-gateway.mjs http://<IP node>         # cluster ที่ IP อื่น
+node check-gateway.mjs http://localhost:8080    # ชุด Docker Compose บนเครื่องตัวเอง
+```
+
+ค่าเริ่มต้น 192.168.56.201 เข้าได้เฉพาะเครื่องที่มี VM ของ cluster ถ้าเครื่องอื่นรันโดยไม่ใส่ URL จะ timeout
+
 เปิด http://<IP node>/ แล้วลองลงทะเบียน `CS201` ด้วยรหัส `6401003` (วิชาที่เต็มคือ `PH101`, `MA101`)
 ผลทดสอบละเอียดอยู่ที่ `docs/TESTING.md` และผู้ร่วมงานอยู่ที่ `docs/CONTRIBUTION.md`
 
