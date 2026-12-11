@@ -27,6 +27,25 @@
 - เขียน commit message ให้อ่านรู้เรื่อง
 
 
+## สิ่งที่ต้องมีก่อนเริ่ม (Prerequisites)
+
+| ใช้ทำอะไร | ต้องมี |
+|---|---|
+| รันบนเครื่อง (Compose) | Git, Docker Desktop หรือ Docker Engine พร้อม Compose v2 |
+| Deploy บน k3s | เครื่อง Ubuntu 3 เครื่อง (master 1, worker 2) ที่ SSH เข้าได้ด้วยคีย์ผู้ใช้ `ubuntu`, การ์ดเครือข่ายที่ใช้คุยกันชื่อ `enp0s8` (ค่าใน `ansible/site.yml`), เปิดพอร์ต 6443 ระหว่างเครื่อง และเครื่องควบคุมที่ติดตั้ง Ansible |
+| ตรวจหลัง Deploy | `kubectl` (หรือ `sudo k3s kubectl` บน master), Node.js 18 ขึ้นไปสำหรับ `check-gateway.mjs`, k6 ถ้าจะทดสอบโหลด |
+| Build และ push image | บัญชี Docker Hub และ `docker login` |
+
+## Build และ push image (ถ้าต้องการสร้างใหม่)
+
+```bash
+docker login
+docker buildx build --platform linux/amd64,linux/arm64 -t <DOCKERHUB>/sis-backend:v2 --push app/backend
+docker buildx build --platform linux/amd64,linux/arm64 -t <DOCKERHUB>/sis-frontend:v2 --push app/frontend
+```
+แล้วแก้ `image:` ใน `k8s/app/backend.yaml` และ `k8s/app/frontend.yaml` ให้ตรง (ตอนนี้ใช้ `jidarat/sis-backend:v2` และ `jidarat/sis-frontend:v2`) ส่วน Docker Compose build จากโค้ดในเครื่องเอง ไม่ต้อง push
+
+
 ## รันบนเครื่อง (docker compose)
 
 ```bash

@@ -126,9 +126,8 @@ node check-gateway.mjs http://192.168.56.201
 | รันกับ | เส้นทาง | รันจาก | วันเวลา | ผล |
 |---|---|---|---|---|
 | เครื่องทดสอบคนที่ 3 (ไม่ใช่ compose, ไม่ใช่ cluster) | nginx `:8080` → backend → PostgreSQL | คนที่ 3 | 2026-11-29 21:35 | ผ่าน `10/10` |
-| **Cluster จริง** | Traefik Ingress `192.168.56.201` → frontend / backend → postgres | _(เครื่องคนที่ 2 หรือ k8s-master)_ | _(รอรัน)_ | _(รอรัน)_ |
+| **Cluster จริง** | Traefik Ingress `192.168.56.201` → frontend / backend → postgres | เครื่อง Windows ของคนที่ 2 | 2026-12-02 21:54 (เวลาไทย) | ผ่าน `10/10` |
 
-ภาพหน้าจอผลบน cluster: `docs/screenshots/check-gateway-cluster.png`
 
 ## 9. ทดสอบบน Docker Compose (Expected เทียบ Actual)
 
@@ -160,3 +159,49 @@ node check-gateway.mjs http://192.168.56.201
 - รหัสผ่านใน `docker-compose.yml` เป็นค่าสำหรับทดสอบในเครื่องเท่านั้น (บน K8s ใช้ Secret)
 - ผลทดสอบ K8s ทำบน cluster ในเครือข่าย host-only (`192.168.56.201`) การทำซ้ำต้องแก้ IP และตัวเลขโหลด (k6, CPU%) ขึ้นกับสเปกเครื่อง
 - ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
+
+## 11. ผลทดสอบซ้ำบน cluster พร้อมเวลา และข้อสังเกตที่พบ (คนที่ 2, k8s-master)
+
+ชุดนี้บันทึกพร้อมคำสั่ง `date` (เวลา UTC) cluster ใช้ image `jidarat/sis-backend:v2`
+
+### 11.1 DB ล่ม (28 พ.ย. 2026)
+
+| เวลา (UTC) | เหตุการณ์ | backend |
+|---|---|---|
+| 10:51:16 | ก่อนทดสอบ | 1/1 ทั้งสอง |
+| 10:52:13 | `scale deploy/postgres --replicas=0` แล้วรอ 40 วินาที | 0/1 ทั้งสอง (RESTARTS ไม่เปลี่ยน) |
+| 10:53:46 | `--replicas=1` และ rollout สำเร็จ | 1/1 ทั้งสอง |
+
+- **สรุปผล**: ผ่าน readiness (`/readyz`) ทำให้ backend หยุดรับทราฟฟิกตอน DB หาย ส่วน liveness (`/healthz`) ไม่ทำให้ Pod รีสตาร์ต
+
+### 11.2 Persistence (28 พ.ย. 2026, 10:54-10:55 UTC)
+
+- `GET /api/register?student_id=6401003` ก่อนลบ Pod postgres และหลัง Pod ใหม่ขึ้น ได้รายการเดิม (CS101, CS201, EN101) CS201 ไม่ได้มาจาก seed จึงเป็นข้อมูลที่ลงทะเบียนทีหลังและอยู่รอดบน PVC
+- **สรุปผล**: ผ่าน
+
+### 11.3 Rolling update และ rollback ของ backend ระหว่างมีโหลด (29 พ.ย. 2026, 10:43 UTC)
+
+- หน้าต่าง A: ยิง `GET /api/courses` 600 ครั้ง (ห่างกัน 0.2 วินาที) หน้าต่าง B: `kubectl rollout restart deployment/backend`, `rollout status`, `rollout history`, `rollout undo`
+- ผล: 600 คำขอได้ HTTP 200 ทั้งหมด rollout และ rollback สำเร็จ
+- หมายเหตุ: ทดสอบด้วย `rollout restart` (สร้าง Pod ใหม่ด้วย image เดิม) ไม่ได้เปลี่ยนแท็ก image
+- **สรุปผล**: ผ่าน
+
+### 11.4 ข้อสังเกตจากรอบโหลดและเดโมของคนที่ 2 (ยังไม่ได้แก้)
+
+- k6 (`load.js`, สูงสุด 300 VUs, 3 นาที 30 วินาที, 19 พ.ย. 2026): 5,532 คำขอ ล้มเหลว 1.22% (68 ครั้ง) p95 16.1 วินาที median 3.48 วินาที ขณะที่ HPA ขยาย backend 2 → 6 Pod (CPU สูงสุด 244%) ยังไม่ได้ตรวจหาคอขวด
+- rolling update ของ frontend ระหว่าง loop `curl` ทุก 0.3 วินาที พบ HTTP 502 ประปรายตอนสลับ Pod ส่วน backend (11.3) ไม่พบ error
+
+## 12. สคริปต์ฐานข้อมูล (verify.sql, backup.sh, restore.sh)
+
+- **วิธีทดสอบ**: ฐานข้อมูลทดลอง `postgres:16` (พอร์ต 5433) โหลด `db/schema.sql` และ `db/seed.sql` เครื่องผู้ทดสอบไม่มี `psql`/`pg_dump` จึงรัน `backup.sh` และ `restore.sh` ในคอนเทนเนอร์ `postgres:16` (`docker run --rm -v "$PWD":/w -w /w -e DB_HOST=host.docker.internal ... ./db/backup.sh`) และรัน `verify.sql` ด้วย `docker exec ... psql`
+- **ผู้ทดสอบ**: คนที่ 1 (10 ธ.ค. 2026)
+
+| # | ทดสอบ | Expected | Actual | ผล |
+|---|---|---|---|---|
+| 1 | `verify.sql` ข้อ 1 GPA ทุกคน | 6401001 = 3.75 (6 นก.), 6401002 = 2.75, 6401003 = 2.00 | ตรงตามที่คาด (6401004 = 1.50, 6401005 = 1.00, 6401006 = 0.00) | ผ่าน |
+| 2 | `verify.sql` ข้อ 3-4 ตารางเรียน/สอบของ 6401001 | 4 คาบ และ 3 วันสอบ (16-18 ธ.ค. 2026) | ตรงตามที่คาด | ผ่าน |
+| 3 | `verify.sql` ข้อ 5 ที่นั่ง | MA101 และ PH101 seats 2 enrolled 2 | ตรงตามที่คาด | ผ่าน |
+| 4 | `backup.sh` | สร้างไฟล์ `backups/sisdb_*.sql.gz` | ได้ `sisdb_20261210_111421.sql.gz` ขนาด 2.8K | ผ่าน |
+| 5 | `restore.sh` หลังลบ announcements | จำนวนแถวกลับจาก 0 เป็น 5 | 5 → ลบ → 0 → กู้คืน → 5 และโหลดครบ 6 ตาราง (COPY 5, 7, 26, 8, 9, 8) | ผ่าน |
+
+- ข้อควรระวัง: `restore.sh` ล้าง schema `public` ทั้งหมดก่อนกู้คืน ใช้กับฐานข้อมูลที่ต้องการกู้เท่านั้น และต้องตั้ง `DB_PASSWORD` ทุกครั้ง (ไม่มีค่าตั้งต้น)

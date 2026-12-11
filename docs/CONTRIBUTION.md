@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | 1 | Jidarat | jidaratjidarat9-lang (Jidarat, jidarat) | Backend (grades, gpa, schedule), Docker, K8s, เอกสาร | #3 #4 #6 #8 #10 #12 #14 #15 |
 | 2 | Panuphong | Game555web (Game555) | Backend (courses, register, announcements), Ansible, Gateway, HPA, สไลด์ | #5 #7 #11 #13 |
-| 3 | Siripop | b6802332-dot (Sirapop) | Frontend โครงโปรเจกต์, หน้าผลการเรียน/GPA, ตารางเรียน/สอบ | #1 |
+| 3 | Sirapop Srisung | b6802332-dot (Sirapop) | Frontend โครงโปรเจกต์, หน้าผลการเรียน/GPA, ตารางเรียน/สอบ | #1 |
 | 4 | Jiamthong | ส่งผ่านคนที่ 3 | Frontend หน้าลงทะเบียน, ข่าวประกาศ | #9 (เปิดโดยคนที่ 3) |
 | 5 | Pataradon | ส่งผ่านคนที่ 3 | Database (schema.sql, seed.sql) | #2 (เปิดโดยคนที่ 3) |
 
@@ -28,3 +28,7 @@
 |---|---|---|---|---|
 | 2026-11-04 | จิดารัตน์ มณีณัฐธิดา (คนที่ 1) | การเขียน Multi-stage Dockerfile และ Nginx SPA routing (`try_files`) | Docker Docs & Nginx Docs | ลดขนาด image, รันด้วย user `node` ไม่ใช้ root และแก้ปัญหา refresh หน้า React แล้ว 404 |
 | 2026-11-11 | จิดารัตน์ มณีณัฐธิดา (คนที่ 1) | แยก Liveness (`/healthz`) กับ Readiness (`/readyz`) และใช้ ConfigMap + Secret ใน K8s | Kubernetes Probes & ConfigMap Docs | ป้องกัน Pod backend รีสตาร์ทวนเมื่อ DB หยุดทำงาน และเปลี่ยนค่าคอนฟิกได้โดยไม่ต้อง build image ใหม่ |
+| 2026-11-19 | Panuphong (คนที่ 2) | HPA (autoscaling/v2) และการทดสอบโหลดด้วย k6 | Kubernetes HPA Docs & k6 Docs | HPA ขยาย backend 2 → 6 Pod (CPU สูงสุด 244%) และลดกลับเป็น 2 k6 ที่ 300 VUs ล้มเหลว 1.22% จึงบันทึกเป็นข้อสังเกต |
+| 2026-11-29 | Sirapop Srisung (คนที่ 3) | เขียนสคริปต์ตรวจระบบผ่าน Gateway ด้วย Node (`fetch`, `AbortSignal.timeout`) | Node.js Docs | `check-gateway.mjs` ตรวจ 10 ข้อ ไม่ต้องติดตั้งแพ็กเกจเพิ่ม และผ่าน 10/10 |
+| 2026-11-15 | Jiamthong (คนที่ 4) | จัดการสถานะปุ่มและ error 409 ในหน้าลงทะเบียน และแสดงวันที่ YYYY-MM-DD เป็น พ.ศ. โดยไม่ใช้ `new Date()` | React Docs (`useState`, `useEffect`) | ปิดปุ่มระหว่างรอผล, โหลดรายการใหม่หลัง POST ทุกครั้ง และวันที่ไม่เลื่อนตามโซนเวลา |
+| 2026-11-10 | Pataradon (คนที่ 5) | Constraint ใน PostgreSQL (FOREIGN KEY ที่ DEFERRABLE, CHECK, UNIQUE INDEX) | PostgreSQL Docs (Constraints) | `schema.sql` กันข้อมูลซ้ำและเกรดผิดที่ระดับฐานข้อมูล และตรวจด้วย `verify.sql` |
