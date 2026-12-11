@@ -5,23 +5,30 @@ metadata:
   namespace: sis
 spec:
   replicas: 2
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
   selector:
     matchLabels: { app: frontend }
   template:
     metadata:
       labels: { app: frontend }
     spec:
+      terminationGracePeriodSeconds: 30
       containers:
         - name: frontend
           image: jidarat/sis-frontend:v2
           ports:
             - containerPort: 80
+          lifecycle:
+            preStop:
+              exec: { command: ["sh", "-c", "sleep 10"] }
           resources:
             requests: { cpu: 50m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }
           readinessProbe:
             httpGet: { path: /, port: 80 }
-            periodSeconds: 5
+            periodSeconds: 2
+            failureThreshold: 2
           livenessProbe:
             httpGet: { path: /, port: 80 }
             initialDelaySeconds: 10
