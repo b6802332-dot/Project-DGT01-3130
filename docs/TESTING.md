@@ -186,11 +186,12 @@ node check-gateway.mjs http://192.168.56.201
 - หมายเหตุ: ทดสอบด้วย `rollout restart` (สร้าง Pod ใหม่ด้วย image เดิม) ไม่ได้เปลี่ยนแท็ก image
 - **สรุปผล**: ผ่าน
 
-### 11.4 ข้อสังเกตจากรอบโหลดและเดโมของคนที่ 2 (ยังไม่ได้แก้)
+### 11.4 ข้อสังเกตจากรอบโหลดและเดโมของคนที่ 2 (502 ของ frontend แก้แล้ว, k6 ยังไม่ได้ตรวจหาคอขวด)
 
 - k6 (`load.js`, สูงสุด 300 VUs, 3 นาที 30 วินาที, 19 พ.ย. 2026): 5,532 คำขอ ล้มเหลว 1.22% (68 ครั้ง) p95 16.1 วินาที median 3.48 วินาที ขณะที่ HPA ขยาย backend 2 → 6 Pod (CPU สูงสุด 244%) ยังไม่ได้ตรวจหาคอขวด
 - rolling update ของ frontend ระหว่าง loop `curl` ทุก 0.3 วินาที พบ HTTP 502 ประปรายตอนสลับ Pod ส่วน backend (11.3) ไม่พบ error
-- **การแก้ไข (ยังไม่ได้ทดสอบบน cluster)**: เพิ่ม `strategy` (`maxUnavailable: 0`, `maxSurge: 1`), `preStop: sleep 10` พร้อม `terminationGracePeriodSeconds: 30` และปรับ readiness probe เป็นทุก 2 วินาทีใน `k8s/app/frontend.yaml` เพื่อให้ Ingress ถอน Pod เก่าออกก่อนปิด ยังไม่ได้ทดสอบซ้ำจึงยังไม่ยืนยันว่า 502 หายไป
+- **การแก้ไข (ทดสอบแล้ว 13 ธ.ค. 2026 UTC)**: เพิ่ม `strategy` (`maxUnavailable: 0`, `maxSurge: 1`), `preStop: sleep 10` พร้อม `terminationGracePeriodSeconds: 30` และปรับ readiness probe เป็นทุก 2 วินาทีใน `k8s/app/frontend.yaml`
+- **ผลทดสอบซ้ำ (คนที่ 2)**: ยิง `GET /` 300 ครั้ง (ห่างกัน 0.3 วินาที) ระหว่าง `kubectl rollout restart deployment/frontend` ได้ 300 คำขอได้ 200 ทั้งหมด (ไม่พบ 502 ทดสอบ 1 รอบ)
 
 ## 12. สคริปต์ฐานข้อมูล (verify.sql, backup.sh, restore.sh)
 
