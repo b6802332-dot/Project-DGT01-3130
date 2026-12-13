@@ -32,3 +32,5 @@
 | 2026-11-29 | Sirapop Srisung (คนที่ 3) | เขียนสคริปต์ตรวจระบบผ่าน Gateway ด้วย Node (`fetch`, `AbortSignal.timeout`) | Node.js Docs | `check-gateway.mjs` ตรวจ 10 ข้อ ไม่ต้องติดตั้งแพ็กเกจเพิ่ม และผ่าน 10/10 |
 | 2026-11-15 | Jiamthong (คนที่ 4) | จัดการสถานะปุ่มและ error 409 ในหน้าลงทะเบียน และแสดงวันที่ YYYY-MM-DD เป็น พ.ศ. โดยไม่ใช้ `new Date()` | React Docs (`useState`, `useEffect`) | ปิดปุ่มระหว่างรอผล, โหลดรายการใหม่หลัง POST ทุกครั้ง และวันที่ไม่เลื่อนตามโซนเวลา |
 | 2026-11-10 | Pataradon (คนที่ 5) | Constraint ใน PostgreSQL (FOREIGN KEY ที่ DEFERRABLE, CHECK, UNIQUE INDEX) | PostgreSQL Docs (Constraints) | `schema.sql` กันข้อมูลซ้ำและเกรดผิดที่ระดับฐานข้อมูล และตรวจด้วย `verify.sql` |
+
+หมายเหตุ: แถว Research log ของคนที่ 2-5 คนที่ 1 ร่างจากหลักฐานในงานของแต่ละคน (ภาพหน้าจอ ไฟล์ และสไลด์) ตามที่สมาชิกแต่ละคนให้ดำเนินการแทน
